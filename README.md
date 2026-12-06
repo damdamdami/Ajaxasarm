@@ -42,6 +42,25 @@ npm install
 npm start            # http://localhost:3000
 ```
 
+## Poner la pagina en linea gratis (Render)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/damdamdami/Ajaxasarm)
+
+1. Crea una cuenta gratis en [render.com](https://render.com) con tu GitHub.
+2. Pulsa el boton de arriba (o **New → Web Service** y elige el repo `Ajaxasarm`).
+3. Render leerá `render.yaml`. Cuando pida las variables:
+   - `BASE_URL`: `https://validatordinamics.onrender.com`
+   - `ADMIN_PASSWORD`: tu contrasena del panel (por defecto `1962`)
+4. Con el plan **Free**, la web quedara en linea en `https://validatordinamics.onrender.com`.
+
+> Aviso: el plan gratuito de Render duerme la app tras 15 minutos sin visitas
+> (tarda ~1 minuto en despertar) y **borra la base de datos al reiniciar o
+> redesplegar**. Para la promocion real genera los lotes de QR despues del ultimo
+> despliegue; si necesitas datos persistentes, usa un plan con disco persistente.
+
+> Importante: `BASE_URL` debe apuntar al dominio definitivo ANTES de generar los
+> lotes de QR, porque esa URL queda impresa dentro de cada codigo.
+
 Variables de entorno opcionales:
 
 | Variable         | Descripción                                              | Por defecto        |

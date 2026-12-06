@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>★ PROMO QR ★ Canjea tu QR y gana ★</title>
+<link rel="stylesheet" href="/retro.css">
+</head>
+<body>
+<div class="wrap">
+
+  <marquee behavior="scroll" direction="left">★ BIENVENIDO A LA PROMOCION ★ ESCANEA TU QR · ELIGE TU NUMERO DE BOLETO · DESCARGA TU BOLETO DIGITAL FIRMADO · ¡PARTICIPA EN EL SORTEO! ★</marquee>
+
+  <h1 class="logo">★ PROMO QR ★</h1>
+  <p class="subtitle"><span class="blink">● NUEVO ●</span> Canjea tu QR, elige tu boleto y participate por la recompensa</p>
+
+  <div class="counter-row">
+    Eres el visitante numero: <span class="counter" id="visitors">000000</span>
+  </div>
+
+  <!-- ============ MODO GANADOR ============ -->
+  <div id="section-winner" class="hidden">
+    <div class="win">
+      <div class="win-title"><span>🏆 ¡SORTEO REALIZADO! 🏆</span><span class="dots">_ □ X</span></div>
+      <div class="win-body center">
+        <p class="hug">El numero ganador es:</p>
+        <div class="big-num" id="winner-number">-----</div>
+        <p class="hug blink" style="color:#b00000;">Si eres el ganador, sube tu boleto aqui</p>
+        <hr class="hr-star">
+        <label for="winner-file">Sube tu boleto PDF firmado para validarlo:</label>
+        <input type="file" id="winner-file" accept="application/pdf">
+        <p id="winner-result"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ FLUJO NORMAL ============ -->
+  <div id="section-normal">
+
+    <div class="win">
+      <div class="win-title"><span>PASO 1 · Canjea tu QR</span><span class="dots">_ □ X</span></div>
+      <div class="win-body center">
+        <p>Compraste un producto con un codigo QR pegado? <b>Escanealo con la camara de tu celular</b> y llegaras directo aqui con tu token.<br>Ya tienes el token a la vista? Pulsa el boton:</p>
+        <button class="btn btn-big" id="btn-canjear">≫ Canjear QR ≪</button>
+        <p class="small">El QR contiene el enlace de esta pagina junto con tu token secreto.</p>
+      </div>
+    </div>
+
+    <div class="win hidden" id="win-token">
+      <div class="win-title"><span>PASO 2 · Tu token</span><span class="dots">_ □ X</span></div>
+      <div class="win-body center">
+        <div class="token-big" id="token-display">----</div>
+        <p id="token-status"></p>
+      </div>
+    </div>
+
+    <div class="win hidden" id="win-boletos">
+      <div class="win-title"><span>PASO 3 · Elige tu numero de boleto</span><span class="dots">_ □ X</span></div>
+      <div class="win-body">
+        <label for="search">🔎 Buscador de boletos (escribe un numero):</label>
+        <input type="text" id="search" placeholder="Ej: 42">
+        <div id="grid-boletos" class="grid-boletos" style="margin-top:10px;"></div>
+        <p class="legend">
+          <span class="dot" style="background:#00c000;"></span>Disponible
+          <span class="dot" style="background:#808080;"></span>Ocupado
+          <span class="dot" style="background:#ffd700;"></span>Seleccionado
+        </p>
+        <p class="small" id="boletos-resumen"></p>
+      </div>
+    </div>
+
+    <div class="win hidden" id="win-descarga">
+      <div class="win-title"><span>✓ BOLETO RECLAMADO</span><span class="dots">_ □ X</span></div>
+      <div class="win-body center">
+        <p class="hug status-ok">¡Felicidades! Tu numero de boleto es el <span id="mi-boleto">#---</span></p>
+        <p>Codigo de verificacion (firma digital): <b class="mono" id="mi-codigo">--------</b></p>
+        <a id="btn-descargar" class="btn btn-green" style="text-decoration:none; font-size:20px; padding:14px 30px;" href="#">⬇ DESCARGAR BOLETO (PDF firmado)</a>
+        <p class="small">El PDF esta firmado digitalmente con el token original de tu QR para evitar falsificaciones. Conservalo: lo necesitaras si ganas.</p>
+      </div>
+    </div>
+
+  </div><!-- /section-normal -->
+
+  <!-- ============ VERIFICADOR ============ -->
+  <div class="win" id="win-verificar">
+    <div class="win-title"><span>🛡 Verificar boleto (anti-falsificaciones)</span><span class="dots">_ □ X</span></div>
+    <div class="win-body">
+      <label for="v-token">Token del QR:</label>
+      <input type="text" id="v-token" placeholder="PROMO-XXXX-XXXX-XXXX">
+      <label for="v-boleto">Numero de boleto:</label>
+      <input type="number" id="v-boleto" min="1" style="max-width:140px;">
+      <label for="v-codigo">Codigo de verificacion del PDF:</label>
+      <input type="text" id="v-codigo" placeholder="XXXXXXXXXX" style="max-width:200px;">
+      <p><button class="btn" id="btn-verificar">Verificar</button> <span id="v-result"></span></p>
+    </div>
+  </div>
+
+  <p class="center small" style="color:#c0c0c0;">© 2000-2025 Promo QR · Mejor visto con Internet Explorer 5 y pantalla 800x600 · <span class="blink" style="color:#ff0;">En construccion!</span></p>
+</div>
+
+<!-- ============ MODAL CANJEAR ============ -->
+<div class="modal-back hidden" id="modal">
+  <div class="win modal">
+    <div class="win-title"><span>Canjear QR</span><span class="dots">_ □ X</span></div>
+    <div class="win-body">
+      <label for="m-token">Escribe o pega el token de tu QR:</label>
+      <input type="text" id="m-token" placeholder="PROMO-XXXX-XXXX-XXXX">
+      <p class="center" style="margin-top:12px;">
+        <button class="btn btn-green" id="m-validar">Validar token</button>
+        <button class="btn" id="m-camara">📷 Escanear con camara</button>
+        <button class="btn btn-red" id="m-cerrar">Cancelar</button>
+      </p>
+      <div id="m-cam" class="hidden">
+        <video id="m-video" autoplay playsinline muted></video>
+        <p class="small" id="m-cam-msg">Apunta la camara al codigo QR...</p>
+      </div>
+      <p id="m-error" class="status-bad"></p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MODAL CONFIRMACION ============ -->
+<div class="modal-back hidden" id="modal-confirm">
+  <div class="win modal">
+    <div class="win-title"><span>Confirmar numero</span><span class="dots">_ □ X</span></div>
+    <div class="win-body center">
+      <p class="hug">¿Si confirmas que deseas este numero?</p>
+      <div class="big-num" style="font-size:44px;" id="confirm-num">#---</div>
+      <p class="small">Esta decision no se puede deshacer: el numero quedara ligado a tu token.</p>
+      <p>
+        <button class="btn btn-green" id="c-si">SI, confirmar</button>
+        <button class="btn btn-red" id="c-no">NO, volver</button>
+      </p>
+    </div>
+  </div>
+</div>
+
+<a class="gear" href="/admin" title="Panel de administracion" id="gear-link">⚙</a>
+
+<script src="/app.js"></script>
+</body>
+</html>

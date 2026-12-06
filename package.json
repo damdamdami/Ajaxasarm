@@ -1,0 +1,18 @@
+{
+  "name": "qr-boletos-promo",
+  "version": "1.0.0",
+  "description": "Promoción con QR: canjea tu QR, elige tu boleto y gana. Estilo retro 2000.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node scripts/smoke-test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^11.5.0",
+    "express": "^4.21.2",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4"
+  }
+}

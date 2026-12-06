@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>⚙ Panel de Administracion ⚙</title>
+<link rel="stylesheet" href="/retro.css">
+</head>
+<body>
+<div class="wrap">
+
+  <marquee behavior="scroll" direction="left">⚙ PANEL DE ADMINISTRACION · SOLO PERSONAL AUTORIZADO ⚙ GESTION DE QR, BOLETOS Y SORTEO ⚙</marquee>
+
+  <h1 class="logo" style="font-size:30px;">⚙ ADMIN PROMO QR ⚙</h1>
+
+  <!-- LOGIN -->
+  <div class="win" id="win-login" style="max-width:420px; margin:30px auto;">
+    <div class="win-title"><span>Acceso restringido</span><span class="dots">_ □ X</span></div>
+    <div class="win-body">
+      <label for="login-pass">Contrasena de administrador:</label>
+      <input type="password" id="login-pass" autocomplete="current-password">
+      <p class="center" style="margin-top:12px;">
+        <button class="btn btn-green" id="btn-login">Entrar</button>
+      </p>
+      <p id="login-error" class="status-bad center"></p>
+    </div>
+  </div>
+
+  <!-- PANEL -->
+  <div id="panel" class="hidden">
+
+    <div class="win">
+      <div class="win-title"><span>📊 Resumen general</span><span class="dots">_ □ X</span></div>
+      <div class="win-body">
+        <table class="data" id="stats-table">
+          <tr><th>QR generados</th><th>Escaneados</th><th>Boletos reclamados</th><th>Lotes</th><th>Visitas</th></tr>
+          <tr class="center mono" id="stats-row"><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+        </table>
+        <p class="center" style="margin-top:10px;"><button class="btn btn-red" id="btn-logout">Cerrar sesion</button></p>
+      </div>
+    </div>
+
+    <div class="win">
+      <div class="win-title"><span>🎫 Gestion de boletos</span><span class="dots">_ □ X</span></div>
+      <div class="win-body">
+        <label for="cfg-total">Numero total de boletos (numeros disponibles para elegir):</label>
+        <input type="number" id="cfg-total" min="1" max="100000" style="max-width:160px;">
+        <button class="btn" id="btn-save-total">Guardar</button>
+        <p class="small" id="total-msg"></p>
+      </div>
+    </div>
+
+    <div class="win">
+      <div class="win-title"><span>🎲 Sorteo</span><span class="dots">_ □ X</span></div>
+      <div class="win-body">
+        <label for="cfg-date">Fecha y hora del anuncio del ganador (sorteo automatico):</label>
+        <input type="datetime-local" id="cfg-date">
+        <label style="margin-top:10px;">
+          <input type="checkbox" id="cfg-armed" style="width:auto;"> Armar sorteo automatico (al llegar la fecha, toda la pagina anunciara al ganador)
+        </label>
+        <p style="margin-top:10px;">
+          <button class="btn btn-green" id="btn-save-draw">Guardar ajustes de sorteo</button>
+          <button class="btn btn-red" id="btn-draw-now">🎲 Sortear AHORA</button>
+          <button class="btn" id="btn-reset-draw">Reiniciar sorteo</button>
+        </p>
+        <p id="draw-msg"></p>
+        <p class="small">Estado actual: <span class="mono" id="draw-status">-</span></p>
+      </div>
+    </div>
+
+    <div class="win">
+      <div class="win-title"><span>📎 Generar QR por volumen</span><span class="dots">_ □ X</span></div>
+      <div class="win-body">
+        <label for="gen-name">Nombre del lote (se imprimira en el PDF):</label>
+        <input type="text" id="gen-name" placeholder="Ej: Lote Botellas Cola Enero">
+        <label for="gen-count">Cantidad de QR a generar (1-5000 por lote):</label>
+        <input type="number" id="gen-count" min="1" max="5000" value="100" style="max-width:160px;">
+        <label for="gen-base">Direccion web que contendran los QR (debe apuntar a esta pagina):</label>
+        <input type="text" id="gen-base" placeholder="https://tupagina.com">
+        <p style="margin-top:10px;">
+          <button class="btn btn-green" id="btn-generate">Generar lote de QR</button>
+        </p>
+        <p id="gen-msg"></p>
+
+        <hr class="hr-star">
+        <h3 style="margin:6px 0;">Lotes generados</h3>
+        <table class="data" id="batches-table">
+          <thead><tr><th>ID</th><th>Nombre</th><th>QR</th><th>Escaneados</th><th>Reclamados</th><th>Creado</th><th>Acciones</th></tr></thead>
+          <tbody id="batches-body"><tr><td colspan="7">-</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="win">
+      <div class="win-title"><span>📋 Ultimos boletos reclamados</span><span class="dots">_ □ X</span></div>
+      <div class="win-body">
+        <table class="data">
+          <thead><tr><th>Token</th><th>Boleto</th><th>Escaneado</th><th>Reclamado</th></tr></thead>
+          <tbody id="claims-body"><tr><td colspan="4">-</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /panel -->
+</div>
+
+<a class="gear" href="/" title="Volver a la pagina principal">⌂</a>
+
+<script src="/admin.js"></script>
+</body>
+</html>

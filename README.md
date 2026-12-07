@@ -1,7 +1,8 @@
-# ★ PROMO QR ★ — Canjea tu QR, elige tu boleto, participa y gana
+# ★ VALIDATEOR DINAMICS ★ — Compra. Escanea. Gana.
 
-Aplicación web completa (Node.js + Express + SQLite) con estética retro años 2000 para
-promociones con códigos QR pegados en productos.
+Aplicación web completa (Node.js + Express + SQLite/Turso) con diseño **neobrutalista
+maximalista** (tema claro/oscuro automático, botones liquid glass, QR 3D animado y
+enfoque mobile-first) para promociones con códigos QR pegados en productos.
 
 ## Cómo funciona
 
@@ -13,14 +14,21 @@ promociones con códigos QR pegados en productos.
 3. **Elige su número de boleto**: los ocupados aparecen bloqueados y tachados, los
    disponibles en verde, hay buscador de números y contador de disponibles.
 4. **Confirma**: "¿Sí confirmas que deseas este número?" → el boleto queda ligado a su token.
-5. **Descarga su boleto**: PDF firmado digitalmente (HMAC-SHA256 con el token original del
-   QR escaneado). El PDF incluye el número, el token, el código de verificación y el propio
-   QR para re-verificar.
-6. **Anti-falsificaciones**: la página incluye un verificador público (token + número +
-   código) y el admin puede validar el PDF subido por el ganador leyendo su firma embebida.
-7. **Sorteo**: el admin define la fecha del anuncio. Al llegar la fecha, toda la página
-   pública cambia a modo anuncio: **"Si eres el ganador, sube tu boleto aquí"** con el
-   número ganador. El ganador sube su PDF y el servidor verifica la firma y el registro.
+5. **Descarga su boleto**: PDF tamaño carta firmado digitalmente (HMAC-SHA256 con el
+   token original del QR escaneado). El PDF NO muestra el QR a simple vista: incluye un
+   botón **"MOSTRAR MI QR"** que abre la página con la vista verificada del boleto, para
+   evitar que le tomen foto o lo escaneen de un vistazo.
+6. **Anti-falsificaciones**: el verificador público se movió al **panel de admin**
+   (verificación manual, por cámara o subiendo el PDF del boleto; en modo ganador valida
+   contra el número ganador).
+7. **Sorteo**: el admin elige modo **por fecha/hora** o **por meta de canjes** (al llegar
+   a N QRs canjeados, con contador público de progreso). El ganador sale **solo entre los
+   boletos ya canjeados**. Al anunciarse, la página completa cambia al anuncio con los
+   pasos para reclamar por correo (magicventasss@gmail.com).
+8. **Escaneo múltiple**: la cámara detecta hasta 10 QR distintos en una sola toma; el
+   usuario va reclamando boleto por boleto y descarga cada PDF.
+9. **Zona de peligro (admin)**: eliminar QRs sin canjear, restablecer registro de canjes,
+   eliminar lotes o restablecer todo, siempre con doble confirmación.
 
 ## Panel de administración
 
@@ -28,12 +36,13 @@ promociones con códigos QR pegados en productos.
 - Contraseña por defecto: **1962** (cámbiala con la variable de entorno `ADMIN_PASSWORD`).
 - Permite:
   - Definir el **número total de boletos**.
-  - **Generar QR por volumen** (lotes de 1 a 5000) y descargar un **PDF multipágina** con
-    todos los QR del lote listos para imprimir y pegar en los productos.
-  - Ver estadísticas: QR generados, escaneados, boletos reclamados, visitas, lotes.
-  - Configurar el **sorteo**: fecha/hora del anuncio, armar sorteo automático, sortear
-    ahora o reiniciar.
-  - Ver los últimos boletos reclamados y los tokens de cada lote.
+  - **Generar QR por volumen** (lotes de 1 a 5000) y descargar un **PDF tamaño carta** con
+    cuadrícula 4×4 de líneas punteadas (16 QR por hoja, centrados) lista para imprimir y
+    recortar para pegar en los productos.
+  - Configurar el **sorteo**: por fecha o por meta de canjes, armar, sortear ahora o reiniciar.
+  - **Verificar boletos** (manual, con cámara o subiendo el PDF) y validar al ganador.
+  - **Zona de peligro**: borrados con doble confirmación y restablecimiento total.
+  - Ver estadísticas: QR generados, escaneados, canjeados, visitas, lotes.
 
 ## Uso
 

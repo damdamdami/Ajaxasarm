@@ -3,105 +3,154 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>⚙ Panel de Administracion ⚙</title>
-<link rel="stylesheet" href="/retro.css">
+<title>⚙ Admin · Validateor Dinamics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/neobrutal.css">
 </head>
 <body>
+
+<div class="ticker"><span>⚙ PANEL DE ADMINISTRACION · SOLO PERSONAL AUTORIZADO ⚙ GESTION DE QR, BOLETOS, VERIFICACION Y SORTEO ⚙</span></div>
+
 <div class="wrap">
 
-  <marquee behavior="scroll" direction="left">⚙ PANEL DE ADMINISTRACION · SOLO PERSONAL AUTORIZADO ⚙ GESTION DE QR, BOLETOS Y SORTEO ⚙</marquee>
-
-  <h1 class="logo" style="font-size:30px;">⚙ ADMIN PROMO QR ⚙</h1>
+  <h1 style="font-family:'Archivo Black';font-size:34px;margin:18px 0;">⚙ ADMIN <span style="color:var(--purple)">VALIDATEOR</span></h1>
 
   <!-- LOGIN -->
-  <div class="win" id="win-login" style="max-width:420px; margin:30px auto;">
-    <div class="win-title"><span>Acceso restringido</span><span class="dots">_ □ X</span></div>
-    <div class="win-body">
-      <label for="login-pass">Contrasena de administrador:</label>
-      <input type="password" id="login-pass" autocomplete="current-password">
-      <p class="center" style="margin-top:12px;">
-        <button class="btn btn-green" id="btn-login">Entrar</button>
-      </p>
-      <p id="login-error" class="status-bad center"></p>
-    </div>
+  <div class="card" id="win-login" style="max-width:420px;">
+    <h2 class="purple">ACCESO RESTRINGIDO</h2>
+    <label for="login-pass">Contrasena de administrador:</label>
+    <input type="password" id="login-pass" autocomplete="current-password">
+    <p class="center" style="margin-top:14px;">
+      <button class="btn green" id="btn-login">Entrar</button>
+    </p>
+    <p id="login-error" class="status-bad center"></p>
   </div>
 
   <!-- PANEL -->
   <div id="panel" class="hidden">
 
-    <div class="win">
-      <div class="win-title"><span>📊 Resumen general</span><span class="dots">_ □ X</span></div>
-      <div class="win-body">
-        <table class="data" id="stats-table">
-          <tr><th>QR generados</th><th>Escaneados</th><th>Boletos reclamados</th><th>Lotes</th><th>Visitas</th></tr>
-          <tr class="center mono" id="stats-row"><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
-        </table>
-        <p class="center" style="margin-top:10px;"><button class="btn btn-red" id="btn-logout">Cerrar sesion</button></p>
-      </div>
+    <div class="card">
+      <h2 class="purple">RESUMEN GENERAL</h2>
+      <table class="data">
+        <tr><th>QR generados</th><th>Escaneados</th><th>Canjeados</th><th>Lotes</th><th>Visitas</th></tr>
+        <tr class="mono" id="stats-row"><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>
+      </table>
+      <p class="center" style="margin-top:12px;"><button class="btn pink" id="btn-logout">Cerrar sesion</button></p>
     </div>
 
-    <div class="win">
-      <div class="win-title"><span>🎫 Gestion de boletos</span><span class="dots">_ □ X</span></div>
-      <div class="win-body">
-        <label for="cfg-total">Numero total de boletos (numeros disponibles para elegir):</label>
-        <input type="number" id="cfg-total" min="1" max="100000" style="max-width:160px;">
-        <button class="btn" id="btn-save-total">Guardar</button>
-        <p class="small" id="total-msg"></p>
-      </div>
+    <div class="card">
+      <h2>BOLETOS</h2>
+      <label for="cfg-total">Numero total de boletos (numeros disponibles para elegir):</label>
+      <input type="number" id="cfg-total" min="1" max="100000" style="max-width:160px;">
+      <button class="btn small" id="btn-save-total">Guardar</button>
+      <p class="small" id="total-msg"></p>
     </div>
 
-    <div class="win">
-      <div class="win-title"><span>🎲 Sorteo</span><span class="dots">_ □ X</span></div>
-      <div class="win-body">
-        <label for="cfg-date">Fecha y hora del anuncio del ganador (sorteo automatico):</label>
+    <div class="card">
+      <h2 class="purple">SORTEO</h2>
+      <label for="cfg-mode">Modo de sorteo:</label>
+      <select id="cfg-mode" style="max-width:280px;">
+        <option value="date">Por fecha y hora</option>
+        <option value="target">Al llegar a una meta de QRs canjeados</option>
+      </select>
+
+      <div id="box-date">
+        <label for="cfg-date">Fecha y hora del anuncio del ganador:</label>
         <input type="datetime-local" id="cfg-date">
-        <label style="margin-top:10px;">
-          <input type="checkbox" id="cfg-armed" style="width:auto;"> Armar sorteo automatico (al llegar la fecha, toda la pagina anunciara al ganador)
-        </label>
-        <p style="margin-top:10px;">
-          <button class="btn btn-green" id="btn-save-draw">Guardar ajustes de sorteo</button>
-          <button class="btn btn-red" id="btn-draw-now">🎲 Sortear AHORA</button>
-          <button class="btn" id="btn-reset-draw">Reiniciar sorteo</button>
-        </p>
-        <p id="draw-msg"></p>
-        <p class="small">Estado actual: <span class="mono" id="draw-status">-</span></p>
       </div>
+
+      <div id="box-target" class="hidden">
+        <label for="cfg-target">Meta: anunciar ganador automaticamente al llegar a este numero de QRs canjeados:</label>
+        <input type="number" id="cfg-target" min="1" max="100000" style="max-width:160px;">
+      </div>
+
+      <label style="margin-top:10px;">
+        <input type="checkbox" id="cfg-armed" style="width:auto;"> Armar sorteo automatico
+      </label>
+
+      <p style="margin-top:12px;">
+        <button class="btn green" id="btn-save-draw">Guardar ajustes de sorteo</button>
+        <button class="btn pink" id="btn-draw-now">🎲 Sortear AHORA</button>
+        <button class="btn small" id="btn-reset-draw">Reiniciar sorteo</button>
+      </p>
+      <p id="draw-msg"></p>
+      <p class="small">Estado: <span class="mono" id="draw-status">-</span></p>
+      <p class="small" id="draw-counter"></p>
     </div>
 
-    <div class="win">
-      <div class="win-title"><span>📎 Generar QR por volumen</span><span class="dots">_ □ X</span></div>
-      <div class="win-body">
-        <label for="gen-name">Nombre del lote (se imprimira en el PDF):</label>
-        <input type="text" id="gen-name" placeholder="Ej: Lote Botellas Cola Enero">
-        <label for="gen-count">Cantidad de QR a generar (1-5000 por lote):</label>
-        <input type="number" id="gen-count" min="1" max="5000" value="100" style="max-width:160px;">
-        <label for="gen-base">Direccion web que contendran los QR (debe apuntar a esta pagina):</label>
-        <input type="text" id="gen-base" placeholder="https://tupagina.com">
-        <p style="margin-top:10px;">
-          <button class="btn btn-green" id="btn-generate">Generar lote de QR</button>
-        </p>
-        <p id="gen-msg"></p>
+    <div class="card">
+      <h2 class="green">GENERAR QR POR VOLUMEN</h2>
+      <label for="gen-name">Nombre del lote (se imprimira en el PDF):</label>
+      <input type="text" id="gen-name" placeholder="Ej: Lote Botellas Enero">
+      <label for="gen-count">Cantidad de QR a generar (1-5000 por lote):</label>
+      <input type="number" id="gen-count" min="1" max="5000" value="100" style="max-width:160px;">
+      <label for="gen-base">Direccion web que contendran los QR (predeterminada oficial):</label>
+      <input type="text" id="gen-base" placeholder="https://validatordinamics.onrender.com">
+      <p style="margin-top:12px;">
+        <button class="btn green" id="btn-generate">Generar lote de QR</button>
+      </p>
+      <p id="gen-msg"></p>
 
-        <hr class="hr-star">
-        <h3 style="margin:6px 0;">Lotes generados</h3>
-        <table class="data" id="batches-table">
-          <thead><tr><th>ID</th><th>Nombre</th><th>QR</th><th>Escaneados</th><th>Reclamados</th><th>Creado</th><th>Acciones</th></tr></thead>
-          <tbody id="batches-body"><tr><td colspan="7">-</td></tr></tbody>
-        </table>
-      </div>
+      <hr style="border:none;border-top:2.5px dashed var(--ink);margin:16px 0;">
+      <h3 style="margin:6px 0;">Lotes generados</h3>
+      <table class="data">
+        <thead><tr><th>ID</th><th>Nombre</th><th>QR</th><th>Escaneados</th><th>Canjeados</th><th>Creado</th><th>Acciones</th></tr></thead>
+        <tbody id="batches-body"><tr><td colspan="7">-</td></tr></tbody>
+      </table>
+      <p class="small">El PDF sale en tamaño carta, cuadricula 4x4 con lineas punteadas para recortar: 16 QR por hoja.</p>
     </div>
 
-    <div class="win">
-      <div class="win-title"><span>📋 Ultimos boletos reclamados</span><span class="dots">_ □ X</span></div>
-      <div class="win-body">
-        <table class="data">
-          <thead><tr><th>Token</th><th>Boleto</th><th>Escaneado</th><th>Reclamado</th></tr></thead>
-          <tbody id="claims-body"><tr><td colspan="4">-</td></tr></tbody>
-        </table>
+    <div class="card">
+      <h2 class="pink">VERIFICADOR DE BOLETOS (anti-falsificaciones)</h2>
+      <p class="small">Herramienta privada de administrador: verifica tokens, codigos de firma y los PDF de los boletos.</p>
+
+      <label for="v-token">1) Verificacion manual — token del QR:</label>
+      <input type="text" id="v-token" placeholder="PROMO-XXXX-XXXX-XXXX">
+      <label for="v-boleto">Numero de boleto:</label>
+      <input type="number" id="v-boleto" min="1" style="max-width:140px;">
+      <label for="v-codigo">Codigo de verificacion del PDF:</label>
+      <input type="text" id="v-codigo" placeholder="XXXXXXXXXX" style="max-width:220px;">
+      <p style="margin-top:8px;">
+        <button class="btn small" id="btn-verificar">Verificar datos</button>
+        <button class="btn small purple" id="btn-v-camara">📷 Escanear QR</button>
+      </p>
+      <p id="v-result"></p>
+
+      <div id="v-cam" class="hidden">
+        <video id="v-video" autoplay playsinline muted></video>
+        <p class="small" id="v-cam-msg">Apunta al QR del boleto impreso o del PDF.</p>
       </div>
+
+      <hr style="border:none;border-top:2.5px dashed var(--ink);margin:16px 0;">
+      <label for="v-file">2) Verificar un boleto en PDF (subir archivo):</label>
+      <input type="file" id="v-file" accept="application/pdf">
+      <p id="v-pdf-result"></p>
+      <p class="small" id="v-mode-note"></p>
     </div>
 
-  </div><!-- /panel -->
+    <div class="card danger-zone">
+      <h2 class="pink">⚠ ZONA DE PELIGRO (borrados con doble confirmacion)</h2>
+      <p class="small">Acciones destructivas e irreversibles sobre la base de datos.</p>
+      <p style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="btn small pink" id="btn-del-unclaimed">Eliminar QRs generados (sin canjear)</button>
+        <button class="btn small pink" id="btn-reset-claims">Restablecer registro de QRs canjeados</button>
+        <button class="btn small pink" id="btn-del-batches">Eliminar lotes de QRs generados</button>
+        <button class="btn small purple" id="btn-full-reset">🔄 RESTABLECER TODO (las 3 acciones)</button>
+      </p>
+      <p id="danger-msg"></p>
+    </div>
+
+    <div class="card">
+      <h2>ULTIMOS BOLETOS CANJEADOS</h2>
+      <table class="data">
+        <thead><tr><th>Token</th><th>Boleto</th><th>Escaneado</th><th>Canjeado</th></tr></thead>
+        <tbody id="claims-body"><tr><td colspan="4">-</td></tr></tbody>
+      </table>
+    </div>
+
+  </div>
 </div>
 
 <a class="gear" href="/" title="Volver a la pagina principal">⌂</a>

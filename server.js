@@ -85,23 +85,30 @@ async function getTokenRow(token) {
   return rs.rows[0] || null;
 }
 
+async function claimedCount() {
+  const rs = await db.execute('SELECT COUNT(*) AS c FROM tokens WHERE boleto IS NOT NULL');
+  return Number(rs.rows[0].c);
+}
+
 async function runDraw() {
-  const total = await getTotalBoletos();
-  const claimedRs = await db.execute('SELECT boleto FROM tokens WHERE boleto IS NOT NULL');
-  const claimed = claimedRs.rows.map((r) => Number(r.boleto));
-  const pool = claimed.length ? claimed : Array.from({ length: total }, (_, i) => i + 1);
-  const winner = pool[crypto.randomInt(0, pool.length)];
+  const rs = await db.execute('SELECT boleto FROM tokens WHERE boleto IS NOT NULL');
+  const claimed = rs.rows.map((r) => Number(r.boleto));
+  if (!claimed.length) return null;
+  const winner = claimed[crypto.randomInt(0, claimed.length)];
   await setDrawState({ winner_number: winner, drawn_at: new Date().toISOString() });
   return winner;
 }
 
 async function checkDraw() {
   const state = await getDrawState();
-  if (state && state.armed && state.draw_date && state.winner_number == null) {
+  if (!state || !state.armed || state.winner_number != null) return;
+  const mode = await getSetting('draw_mode', 'date');
+  if (mode === 'target') {
+    const target = parseInt(await getSetting('draw_target', '0'), 10) || 0;
+    if (target > 0 && (await claimedCount()) >= target) await runDraw();
+  } else if (state.draw_date) {
     const when = new Date(state.draw_date);
-    if (!Number.isNaN(when.getTime()) && when.getTime() <= Date.now()) {
-      await runDraw();
-    }
+    if (!Number.isNaN(when.getTime()) && when.getTime() <= Date.now()) await runDraw();
   }
 }
 
@@ -115,6 +122,9 @@ async function publicState() {
     drawnAt: s ? s.drawn_at : null,
     drawDate: s ? s.draw_date : null,
     visitors: await getVisitorCount(),
+    drawMode: await getSetting('draw_mode', 'date'),
+    drawTarget: parseInt(await getSetting('draw_target', '0'), 10) || 0,
+    claimedCount: await claimedCount(),
   };
 }
 
@@ -211,13 +221,23 @@ app.get('/api/ticket/:token', ah(async (req, res) => {
     token,
     boleto: Number(row.boleto),
     baseUrl: baseUrlFromReq(req),
+    theme: req.query.theme === 'dark' ? 'dark' : 'light',
   });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `attachment; filename="boleto-${row.boleto}.pdf"`);
   res.send(Buffer.from(bytes));
 }));
 
-app.post('/api/verify', ah(async (req, res) => {
+app.get('/api/qr/:token.png', ah(async (req, res) => {
+  const token = normalizeToken(req.params.token);
+  const row = await getTokenRow(token);
+  if (!row) return res.status(404).end();
+  const png = await QRCode.toBuffer(`${baseUrlFromReq(req)}/?token=${token}`, { width: 420, margin: 1 });
+  res.setHeader('Content-Type', 'image/png');
+  res.send(png);
+}));
+
+app.post('/api/verify', requireAdmin, ah(async (req, res) => {
   const token = normalizeToken(req.body && req.body.token);
   const boleto = Number(req.body && req.body.boleto);
   const code = String((req.body && req.body.code) || '').trim();
@@ -227,7 +247,7 @@ app.post('/api/verify', ah(async (req, res) => {
   res.json({ valid: sigOk && dbOk, sigOk, dbOk });
 }));
 
-app.post('/api/winner/claim', ah(async (req, res) => {
+app.post('/api/winner/claim', requireAdmin, ah(async (req, res) => {
   const state = await publicState();
   if (!state.winnerMode) return res.status(400).json({ error: 'Todavia no hay ganador' });
   const b64 = String((req.body && req.body.pdfBase64) || '').replace(/^data:[^,]*,/, '');
@@ -240,14 +260,9 @@ app.post('/api/winner/claim', ah(async (req, res) => {
   } catch (e) {
     return res.status(400).json({ error: 'No se pudo leer el PDF. Sube el boleto original.' });
   }
-  const get = (k) => {
-    const m = keywords.match(new RegExp(`${k}=([^;\\s]+)`));
-    return m ? m[1] : null;
-  };
-  const token = get('token');
-  const boletoStr = get('boleto');
-  const sig = get('sig');
-  if (!token || !boletoStr || !sig) return res.json({ valid: false, reason: 'El PDF no contiene firma digital valida' });
+  const parsed = parsePdfKeywords(keywords);
+  if (!parsed) return res.json({ valid: false, reason: 'El PDF no contiene firma digital valida' });
+  const { token, boleto: boletoStr, sig } = parsed;
 
   const row = await getTokenRow(normalizeToken(token));
   const sigOk = sig.toUpperCase() === signatureCode(normalizeToken(token), Number(boletoStr));
@@ -260,6 +275,18 @@ app.post('/api/winner/claim', ah(async (req, res) => {
     reason: winnerOk ? 'Boleto ganador verificado' : (sigOk ? 'El boleto es autentico pero no es el numero ganador' : 'Firma digital invalida: posible falsificacion'),
   });
 }));
+
+function parsePdfKeywords(keywords) {
+  const get = (k) => {
+    const m = keywords.match(new RegExp(`${k}=([^;\\s]+)`));
+    return m ? m[1] : null;
+  };
+  const token = get('token');
+  const boleto = get('boleto');
+  const sig = get('sig');
+  if (!token || !boleto || !sig) return null;
+  return { token, boleto, sig };
+}
 
 /* ---------------- Admin API ---------------- */
 
@@ -301,6 +328,9 @@ app.get('/api/admin/overview', requireAdmin, ah(async (req, res) => {
     totalBoletos: await getTotalBoletos(),
     visitors: await getVisitorCount(),
     draw: state,
+    drawMode: await getSetting('draw_mode', 'date'),
+    drawTarget: parseInt(await getSetting('draw_target', '0'), 10) || 0,
+    claimedCount: await claimedCount(),
     recentClaims: recent.rows.map((r) => ({ ...r, boleto: Number(r.boleto) })),
   });
 }));
@@ -320,12 +350,77 @@ app.post('/api/admin/config', requireAdmin, ah(async (req, res) => {
   if (body.armed !== undefined) {
     await setDrawState({ armed: body.armed ? 1 : 0 });
   }
+  if (body.draw_mode !== undefined) {
+    const mode = String(body.draw_mode);
+    if (!['date', 'target'].includes(mode)) return res.status(400).json({ error: 'Modo de sorteo invalido' });
+    await setSetting('draw_mode', mode);
+  }
+  if (body.draw_target !== undefined) {
+    const t = parseInt(body.draw_target, 10);
+    if (!Number.isFinite(t) || t < 0 || t > 100000) return res.status(400).json({ error: 'Meta de canjes invalida' });
+    await setSetting('draw_target', t);
+  }
   res.json({ ok: true, draw: await getDrawState(), totalBoletos: await getTotalBoletos() });
 }));
 
 app.post('/api/admin/draw-now', requireAdmin, ah(async (req, res) => {
   const winner = await runDraw();
+  if (winner == null) return res.status(400).json({ error: 'Todavia no hay QRs canjeados: el ganador saldra solo de boletos con dueno' });
   res.json({ ok: true, winner, draw: await getDrawState() });
+}));
+
+app.post('/api/admin/verify-pdf', requireAdmin, ah(async (req, res) => {
+  const b64 = String((req.body && req.body.pdfBase64) || '').replace(/^data:[^,]*,/, '');
+  if (!b64 || b64.length > 15 * 1024 * 1024) return res.status(400).json({ error: 'PDF no recibido o demasiado grande' });
+
+  let keywords = '';
+  try {
+    const pdf = await PDFDocument.load(Buffer.from(b64, 'base64'));
+    keywords = pdf.getKeywords() || '';
+  } catch (e) {
+    return res.status(400).json({ error: 'No se pudo leer el PDF. Sube el boleto original.' });
+  }
+  const parsed = parsePdfKeywords(keywords);
+  if (!parsed) return res.json({ valid: false, sigOk: false, dbOk: false, reason: 'El PDF no contiene firma digital valida' });
+
+  const token = normalizeToken(parsed.token);
+  const boleto = Number(parsed.boleto);
+  const row = await getTokenRow(token);
+  const sigOk = parsed.sig.toUpperCase() === signatureCode(token, boleto);
+  const dbOk = Boolean(row && Number(row.boleto) === boleto);
+  res.json({
+    valid: sigOk && dbOk,
+    sigOk,
+    dbOk,
+    token,
+    boleto,
+    reason: sigOk && dbOk ? 'Boleto autentico y registrado' : (sigOk ? 'Firma valida pero el boleto no coincide con el registro' : 'Firma digital invalida: posible falsificacion'),
+  });
+}));
+
+/* ---------------- Zona de peligro (admin) ---------------- */
+
+app.post('/api/admin/danger/delete-unclaimed', requireAdmin, ah(async (req, res) => {
+  const rs = await db.execute('DELETE FROM tokens WHERE boleto IS NULL');
+  res.json({ ok: true, deleted: Number(rs.rowsAffected) });
+}));
+
+app.post('/api/admin/danger/reset-claims', requireAdmin, ah(async (req, res) => {
+  const rs = await db.execute('UPDATE tokens SET boleto = NULL, claimed_at = NULL');
+  res.json({ ok: true, updated: Number(rs.rowsAffected) });
+}));
+
+app.post('/api/admin/danger/delete-batches', requireAdmin, ah(async (req, res) => {
+  await db.execute('DELETE FROM tokens');
+  const rs = await db.execute('DELETE FROM batches');
+  res.json({ ok: true, deleted: Number(rs.rowsAffected) });
+}));
+
+app.post('/api/admin/danger/full-reset', requireAdmin, ah(async (req, res) => {
+  await db.execute('DELETE FROM tokens');
+  await db.execute('DELETE FROM batches');
+  await setDrawState({ winner_number: null, drawn_at: null, armed: 0, draw_date: null });
+  res.json({ ok: true });
 }));
 
 app.post('/api/admin/reset-draw', requireAdmin, ah(async (req, res) => {
@@ -398,21 +493,6 @@ app.get('/api/admin/batches/:id/tokens', requireAdmin, ah(async (req, res) => {
       boleto: t.boleto != null ? Number(t.boleto) : null,
     })),
   });
-}));
-
-app.get('/api/admin/qr/:token.png', requireAdmin, ah(async (req, res) => {
-  const token = normalizeToken(req.params.token);
-  const row = await getTokenRow(token);
-  if (!row) return res.status(404).end();
-  const batchRs = await db.execute({
-    sql: 'SELECT base_url FROM batches WHERE id = ?',
-    args: [Number(row.batch_id)],
-  });
-  const batch = batchRs.rows[0];
-  if (!batch) return res.status(404).end();
-  const png = await QRCode.toBuffer(`${batch.base_url}/?token=${token}`, { width: 400, margin: 1 });
-  res.setHeader('Content-Type', 'image/png');
-  res.send(png);
 }));
 
 /* ---------------- Static ---------------- */

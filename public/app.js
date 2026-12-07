@@ -1,12 +1,26 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+const EMAIL = 'magicventasss@gmail.com';
+const themeParam = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
-let TOKEN = null;
-let MI_BOLETO = null;
 let SELECTED = null;
+let CLAIM_TARGET = null;
+let MULTI = [];
 
-/* ---------------- Estado / modo ganador ---------------- */
+/* ---------------- helpers ---------------- */
+
+function show(id) { $(id).classList.remove('hidden'); }
+function hide(id) { $(id).classList.add('hidden'); }
+
+function downloadLink(token, boleto) {
+  const a = document.createElement('a');
+  a.className = 'btn green btn-link';
+  a.style.margin = '4px';
+  a.href = `/api/ticket/${encodeURIComponent(token)}?theme=${themeParam}`;
+  a.textContent = `⬇ Descargar boleto #${boleto}`;
+  return a;
+}
 
 async function fetchState(countVisit) {
   const res = await fetch('/api/state', {
@@ -15,13 +29,16 @@ async function fetchState(countVisit) {
   return res.json();
 }
 
+/* ---------------- init ---------------- */
+
 async function init() {
   const state = await fetchState(true);
-  renderCounter(state.visitors);
+  $('visitors').textContent = state.visitors;
+
   if (state.winnerMode) {
     enterWinnerMode(state);
   } else {
-    startNormalFlow();
+    startNormalFlow(state);
     setInterval(async () => {
       const s = await fetchState(false);
       if (s.winnerMode) window.location.reload();
@@ -29,50 +46,33 @@ async function init() {
   }
 }
 
-function renderCounter(n) {
-  $('visitors').textContent = String(n || 0).padStart(6, '0');
-}
-
 function enterWinnerMode(state) {
-  $('section-normal').classList.add('hidden');
-  $('win-verificar').classList.add('hidden');
-  $('gear-link').classList.add('hidden');
-  $('section-winner').classList.remove('hidden');
+  hide('section-normal');
+  hide('gear-link');
+  show('section-winner');
   $('winner-number').textContent = '#' + String(state.winnerNumber).padStart(5, '0');
-
-  $('winner-file').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const b64 = await new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(String(r.result).split(',')[1]);
-      r.onerror = reject;
-      r.readAsDataURL(file);
-    });
-    $('winner-result').textContent = 'Validando boleto...';
-    const res = await fetch('/api/winner/claim', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pdfBase64: b64 }),
-    });
-    const data = await res.json();
-    const el = $('winner-result');
-    if (data.valid) {
-      el.innerHTML = '<span class="status-ok">✓ BOLETO GANADOR VERIFICADO. ¡FELICIDADES! Token ' + data.token + '</span>';
-    } else {
-      el.innerHTML = '<span class="status-bad">✗ ' + (data.reason || data.error || 'Boleto no valido') + '</span>';
-    }
-  });
+  const asunto = `Reclamo de boleto ganador #${state.winnerNumber}`;
+  const cuerpo = `Hola, soy el ganador del boleto #${state.winnerNumber}. Adjunto mi boleto en PDF firmado digitalmente.`;
+  $('gmail-link').href =
+    `https://mail.google.com/mail/?view=cm&fs=1&to=${EMAIL}&su=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+  $('mailto-link').href = `mailto:${EMAIL}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
 }
 
-/* ---------------- Flujo normal ---------------- */
+function startNormalFlow(state) {
+  if (state.drawMode === 'target' && state.drawTarget > 0) {
+    show('progress-box');
+    renderProgress(state.claimedCount, state.drawTarget);
+  }
 
-function startNormalFlow() {
   $('btn-canjear').addEventListener('click', openModal);
   $('m-cerrar').addEventListener('click', closeModal);
-  $('m-validar').addEventListener('click', () => validateToken($('m-token').value));
-  $('m-token').addEventListener('keydown', (e) => { if (e.key === 'Enter') validateToken($('m-token').value); });
-  $('btn-verificar').addEventListener('click', verifyBoleto);
+  $('m-validar').addEventListener('click', () => validateSingle($('m-token').value));
+  $('m-token').addEventListener('keydown', (e) => { if (e.key === 'Enter') validateSingle($('m-token').value); });
+  $('m-camara').addEventListener('click', startCamera);
+  $('m-listo').addEventListener('click', finishMultiScan);
+  $('g-cerrar').addEventListener('click', () => hide('modal-grid'));
+  $('c-si').addEventListener('click', confirmSi);
+  $('c-no').addEventListener('click', () => hide('modal-confirm'));
 
   let searchTimer = null;
   $('search').addEventListener('input', () => {
@@ -80,33 +80,38 @@ function startNormalFlow() {
     searchTimer = setTimeout(() => loadBoletos($('search').value), 250);
   });
 
-  $('c-si').addEventListener('click', confirmSi);
-  $('c-no').addEventListener('click', () => $('modal-confirm').classList.add('hidden'));
-
-  const urlToken = new URLSearchParams(window.location.search).get('token');
+  const params = new URLSearchParams(window.location.search);
+  const urlToken = params.get('token');
   if (urlToken) {
+    const wantsBoletoView = params.get('view') === 'boleto';
     openModal();
     $('m-token').value = urlToken;
-    validateToken(urlToken);
+    validateSingle(urlToken, { boletoView: wantsBoletoView });
   }
 }
 
-/* ---------------- Modal canjear ---------------- */
+function renderProgress(claimed, target) {
+  $('progress-text').textContent = `QRs canjeados: ${claimed} · Meta para el sorteo: ${target}`;
+  $('progress-fill').style.width = Math.min(100, (claimed / target) * 100) + '%';
+}
+
+/* ---------------- modal canjear ---------------- */
 
 function openModal() {
-  $('modal').classList.remove('hidden');
+  show('modal');
   $('m-error').textContent = '';
   $('m-token').focus();
 }
 
 function closeModal() {
-  $('modal').classList.add('hidden');
+  hide('modal');
   stopCamera();
 }
 
 let camStream = null;
 let camDetector = null;
 let camLoop = null;
+let camTokens = new Set();
 
 async function startCamera() {
   const msg = $('m-cam-msg');
@@ -116,38 +121,118 @@ async function startCamera() {
     camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
     const video = $('m-video');
     video.srcObject = camStream;
-    $('m-cam').classList.remove('hidden');
-    msg.textContent = 'Apunta la camara al codigo QR...';
+    show('m-cam');
+    camTokens = new Set();
+    msg.textContent = 'Apunta la camara: puedo detectar hasta 10 QR diferentes a la vez.';
     camLoop = setInterval(async () => {
       try {
         const codes = await camDetector.detect(video);
-        if (codes && codes.length) {
-          const raw = codes[0].rawValue || '';
+        for (const c of codes || []) {
+          const raw = c.rawValue || '';
           const match = raw.match(/[?&]token=([^&\s]+)/i);
-          const token = match ? decodeURIComponent(match[1]) : raw;
-          stopCamera();
-          $('m-token').value = token;
-          validateToken(token);
+          const token = (match ? decodeURIComponent(match[1]) : raw).trim().toUpperCase();
+          if (token && camTokens.size < 10) camTokens.add(token);
+        }
+        if (camTokens.size) {
+          msg.textContent = `Detectados ${camTokens.size} QR(s). Puedes agregar mas o pulsar "Listo".`;
+          $('m-chips').innerHTML = [...camTokens].map((t) => `<span class="chip ok mono">${t}</span>`).join('');
         }
       } catch (e) { /* sigue intentando */ }
-    }, 400);
+    }, 500);
   } catch (e) {
     msg.textContent = e.message || 'No se pudo acceder a la camara.';
-    if (!$('m-cam').classList.contains('hidden')) $('m-cam').classList.add('hidden');
+    show('m-cam');
   }
 }
 
 function stopCamera() {
   if (camLoop) { clearInterval(camLoop); camLoop = null; }
   if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
-  $('m-cam').classList.add('hidden');
+  hide('m-cam');
 }
 
-$('m-camara').addEventListener('click', startCamera);
+async function finishMultiScan() {
+  const tokens = [...camTokens];
+  stopCamera();
+  if (!tokens.length) {
+    $('m-error').textContent = 'No se detecto ningun QR. Intenta de nuevo o escribe el token.';
+    return;
+  }
+  closeModal();
+  const results = await Promise.all(tokens.map(async (token) => {
+    try {
+      const res = await fetch('/api/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+      const data = await res.json();
+      return data.valid ? data : { token, valid: false };
+    } catch (e) {
+      return { token, valid: false };
+    }
+  }));
+  MULTI = results.filter((r) => r.valid);
+  const invalid = results.length - MULTI.length;
+  if (!results.some((r) => r.valid)) {
+    openModal();
+    $('m-error').textContent = '✗ Ninguno de los QR escaneados es valido.';
+    return;
+  }
+  renderMulti(invalid);
+}
 
-/* ---------------- Validar token ---------------- */
+function renderMulti(invalid) {
+  hide('win-descarga');
+  hide('win-token');
+  show('win-multi');
+  const disponibles = MULTI.filter((r) => r.status === 'available').length;
+  $('multi-msg').innerHTML = `🎉 ¡Felicidades! Puedes obtener hasta <b>${disponibles}</b> boleto(s).` +
+    (invalid ? `<br><span class="small">${invalid} QR(s) ya canjeados o no validos.</span>` : '');
+  renderMultiList();
+  $('win-multi').scrollIntoView({ behavior: 'smooth' });
+}
 
-async function validateToken(raw) {
+function renderMultiList() {
+  const list = $('multi-list');
+  list.innerHTML = '';
+  let quedan = 0;
+  for (const r of MULTI) {
+    const card = document.createElement('div');
+    card.className = 'multi-card';
+    const left = document.createElement('div');
+    left.innerHTML = `<span class="mono small">${r.token}</span>`;
+    const right = document.createElement('div');
+    if (r.status === 'available') {
+      quedan++;
+      const b = document.createElement('button');
+      b.className = 'btn purple small';
+      b.textContent = 'Elegir boleto';
+      b.addEventListener('click', () => openGrid(r.token, (boleto) => {
+        r.status = 'claimed';
+        r.boleto = boleto;
+        renderMultiList();
+        renderMultiHeader();
+      }));
+      right.appendChild(b);
+    } else {
+      right.appendChild(downloadLink(r.token, r.boleto));
+    }
+    card.appendChild(left);
+    card.appendChild(right);
+    list.appendChild(card);
+  }
+  renderMultiHeader();
+}
+
+function renderMultiHeader() {
+  const disponibles = MULTI.filter((r) => r.status === 'available').length;
+  $('multi-msg').innerHTML = `🎉 ¡Felicidades! Puedes obtener hasta <b>${disponibles}</b> boleto(s).`;
+}
+
+/* ---------------- validacion individual ---------------- */
+
+async function validateSingle(raw, opts = {}) {
   const token = String(raw || '').trim().toUpperCase();
   const res = await fetch('/api/validate', {
     method: 'POST',
@@ -159,24 +244,39 @@ async function validateToken(raw) {
     $('m-error').textContent = '✗ ' + (data.error || 'QR no valido');
     return;
   }
-  TOKEN = data.token;
-  MI_BOLETO = data.boleto;
   closeModal();
-  $('win-token').classList.remove('hidden');
-  $('token-display').textContent = TOKEN;
-  if (data.status === 'claimed') {
-    $('token-status').innerHTML = '<span class="status-ok">✓ QR valido. Este token ya reclamo el boleto #' + data.boleto + '.</span>';
-    showDownload(TOKEN, data.boleto);
-  } else {
-    $('token-status').innerHTML = '<span class="status-ok">✓ QR valido y registrado. Ahora elige tu numero de boleto.</span>';
-    $('win-boletos').classList.remove('hidden');
-    $('win-descarga').classList.add('hidden');
-    loadBoletos('');
-    $('win-boletos').scrollIntoView({ behavior: 'smooth' });
+  show('win-token');
+  $('token-display').textContent = data.token;
+
+  if (data.status === 'claimed' || opts.boletoView) {
+    $('token-status').innerHTML = '<span class="status-ok">✓ Boleto verificado y autentico.</span>';
+    showBoletoView(data.token, data.boleto);
+    return;
   }
+  $('token-status').innerHTML = '<span class="status-ok">✓ QR valido. Ahora elige tu numero de boleto.</span>';
+  hide('win-multi');
+  openGrid(data.token, (boleto, code) => {
+    show('win-descarga');
+    $('mi-boleto').textContent = '#' + String(boleto).padStart(5, '0');
+    $('mi-codigo').textContent = code;
+    const box = $('descargas');
+    box.innerHTML = '';
+    box.appendChild(downloadLink(data.token, boleto));
+    $('win-descarga').scrollIntoView({ behavior: 'smooth' });
+  });
 }
 
-/* ---------------- Boletos ---------------- */
+function showBoletoView(token, boleto) {
+  hide('win-multi');
+  hide('win-descarga');
+  show('win-boleto');
+  $('boleto-view-num').textContent = '#' + String(boleto).padStart(5, '0');
+  $('boleto-qr').src = `/api/qr/${encodeURIComponent(token)}.png`;
+  $('boleto-descargar').href = `/api/ticket/${encodeURIComponent(token)}?theme=${themeParam}`;
+  $('win-boleto').scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ---------------- grid y reclamo ---------------- */
 
 async function loadBoletos(q) {
   const res = await fetch('/api/boletos?q=' + encodeURIComponent(q || ''));
@@ -187,17 +287,22 @@ async function loadBoletos(q) {
     const div = document.createElement('div');
     div.className = 'bol ' + b.status;
     div.textContent = b.n;
-    if (MI_BOLETO === b.n) div.textContent = b.n + ' ✓';
     if (b.status === 'available') {
       div.addEventListener('click', (ev) => selectBoleto(b.n, ev));
-    } else {
-      div.title = 'Ocupado';
     }
     grid.appendChild(div);
   }
   $('boletos-resumen').textContent =
-    'Total: ' + data.total + ' · Disponibles: ' + data.available + ' · Ocupados: ' + data.occupied +
-    (q ? ' · Resultados de la busqueda "' + q + '": ' + data.boletos.length : '');
+    `Total: ${data.total} · Disponibles: ${data.available} · Ocupados: ${data.occupied}` +
+    (q ? ` · Resultado de "${q}": ${data.boletos.length}` : '');
+}
+
+function openGrid(token, onClaimed) {
+  CLAIM_TARGET = { token, onClaimed };
+  SELECTED = null;
+  $('search').value = '';
+  show('modal-grid');
+  loadBoletos('');
 }
 
 function selectBoleto(n, ev) {
@@ -205,15 +310,17 @@ function selectBoleto(n, ev) {
   document.querySelectorAll('.bol.selected').forEach((el) => el.classList.remove('selected'));
   if (ev && ev.target) ev.target.classList.add('selected');
   $('confirm-num').textContent = '#' + String(n).padStart(5, '0');
-  $('modal-confirm').classList.remove('hidden');
+  show('modal-confirm');
 }
 
 async function confirmSi() {
-  $('modal-confirm').classList.add('hidden');
+  hide('modal-confirm');
+  hide('modal-grid');
+  const { token, onClaimed } = CLAIM_TARGET;
   const res = await fetch('/api/claim', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: TOKEN, number: SELECTED }),
+    body: JSON.stringify({ token, number: SELECTED }),
   });
   const data = await res.json();
   if (!res.ok) {
@@ -221,41 +328,14 @@ async function confirmSi() {
     loadBoletos($('search').value);
     return;
   }
-  MI_BOLETO = data.boleto;
-  $('token-status').innerHTML = '<span class="status-ok">✓ Boleto #' + data.boleto + ' reclamado con exito.</span>';
-  showDownload(TOKEN, data.boleto, data.code);
-  loadBoletos($('search').value);
-  $('win-descarga').scrollIntoView({ behavior: 'smooth' });
+  if (onClaimed) onClaimed(data.boleto, data.code);
+  refreshProgress();
 }
 
-function showDownload(token, boleto, code) {
-  $('win-descarga').classList.remove('hidden');
-  $('mi-boleto').textContent = '#' + String(boleto).padStart(5, '0');
-  if (code) $('mi-codigo').textContent = code;
-  $('btn-descargar').href = '/api/ticket/' + encodeURIComponent(token);
-}
-
-/* ---------------- Verificador ---------------- */
-
-async function verifyBoleto() {
-  const res = await fetch('/api/verify', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      token: $('v-token').value,
-      boleto: Number($('v-boleto').value),
-      code: $('v-codigo').value,
-    }),
-  });
-  const data = await res.json();
-  const el = $('v-result');
-  if (data.valid) {
-    el.innerHTML = '<span class="status-ok">✓ Boleto AUTENTICO y registrado en la base de datos</span>';
-  } else if (data.sigOk && !data.dbOk) {
-    el.innerHTML = '<span class="status-bad">✗ La firma es valida pero el boleto NO esta registrado: sospechoso</span>';
-  } else {
-    el.innerHTML = '<span class="status-bad">✗ FALSA: firma o registro invalido</span>';
-  }
+async function refreshProgress() {
+  const s = await fetchState(false);
+  if (s.winnerMode) { window.location.reload(); return; }
+  if (s.drawMode === 'target' && s.drawTarget > 0) renderProgress(s.claimedCount, s.drawTarget);
 }
 
 init();

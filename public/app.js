@@ -1,6 +1,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const EMAIL = 'magicventasss@gmail.com';
 const themeParam = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 
@@ -135,7 +136,7 @@ async function startCamera() {
         }
         if (camTokens.size) {
           msg.textContent = `Detectados ${camTokens.size} QR(s). Puedes agregar mas o pulsar "Listo".`;
-          $('m-chips').innerHTML = [...camTokens].map((t) => `<span class="chip ok mono">${t}</span>`).join('');
+          $('m-chips').innerHTML = [...camTokens].map((t) => `<span class="chip ok mono">${esc(t)}</span>`).join('');
         }
       } catch (e) { /* sigue intentando */ }
     }, 500);
@@ -201,7 +202,7 @@ function renderMultiList() {
     const card = document.createElement('div');
     card.className = 'multi-card';
     const left = document.createElement('div');
-    left.innerHTML = `<span class="mono small">${r.token}</span>`;
+    left.innerHTML = `<span class="mono small">${esc(r.token)}</span>`;
     const right = document.createElement('div');
     if (r.status === 'available') {
       quedan++;

@@ -1,6 +1,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function pad5(n) { return '#' + String(n).padStart(5, '0'); }
 function show(id) { $(id).classList.remove('hidden'); }
@@ -102,7 +103,7 @@ async function loadOverview() {
   } else {
     for (const r of data.recentClaims) {
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td class="mono">${r.token}</td><td><b>${pad5(r.boleto)}</b></td><td>${r.scanned_at || '-'}</td><td>${r.claimed_at || '-'}</td>`;
+      tr.innerHTML = `<td class="mono">${esc(r.token)}</td><td><b>${pad5(r.boleto)}</b></td><td>${esc(r.scanned_at || '-')}</td><td>${esc(r.claimed_at || '-')}</td>`;
       claimsBody.appendChild(tr);
     }
   }
@@ -157,7 +158,7 @@ $('btn-draw-now').addEventListener('click', async () => {
     const data = await api('/api/admin/draw-now', { method: 'POST' });
     $('draw-msg').innerHTML = '<span class="status-ok">🎲 Ganador: ' + pad5(data.winner) + '</span>';
   } catch (e) {
-    $('draw-msg').innerHTML = '<span class="status-bad">✗ ' + e.message + '</span>';
+    $('draw-msg').innerHTML = '<span class="status-bad">✗ ' + esc(e.message) + '</span>';
   }
   loadOverview();
 });
@@ -185,8 +186,8 @@ async function loadBatches() {
   for (const b of data.batches) {
     const tr = document.createElement('tr');
     tr.innerHTML =
-      `<td>${b.id}</td><td>${b.name}</td><td class="mono">${b.count}</td>` +
-      `<td>${b.scanned}</td><td>${b.claimed}</td><td>${b.created_at}</td>` +
+      `<td>${b.id}</td><td>${esc(b.name)}</td><td class="mono">${b.count}</td>` +
+      `<td>${b.scanned}</td><td>${b.claimed}</td><td>${esc(b.created_at)}</td>` +
       `<td>
          <a class="btn small green btn-link" href="/api/admin/batches/${b.id}/pdf">⬇ PDF 16/hoja</a>
          <button class="btn small" data-tokens="${b.id}">Ver tokens</button>
@@ -219,11 +220,11 @@ $('btn-generate').addEventListener('click', async () => {
       }),
     });
     $('gen-msg').innerHTML =
-      `<span class="status-ok">✓ Lote #${data.batchId} creado con ${data.count} QR (base: ${data.base_url}). Descarga el PDF en la tabla.</span>`;
+      `<span class="status-ok">✓ Lote #${data.batchId} creado con ${data.count} QR (base: ${esc(data.base_url)}). Descarga el PDF en la tabla.</span>`;
     loadBatches();
     loadOverview();
   } catch (e) {
-    $('gen-msg').innerHTML = '<span class="status-bad">✗ ' + (e.message || 'Error al generar') + '</span>';
+    $('gen-msg').innerHTML = '<span class="status-bad">✗ ' + esc(e.message || 'Error al generar') + '</span>';
   }
 });
 
@@ -276,12 +277,12 @@ $('v-file').addEventListener('change', async (e) => {
   });
   if (IS_WINNER_MODE) {
     el.innerHTML = data.valid
-      ? '<span class="status-ok">✓ BOLETO GANADOR VERIFICADO: ' + data.token + ' · boleto #' + data.boleto + '</span>'
-      : '<span class="status-bad">✗ ' + (data.reason || 'Boleto no valido') + '</span>';
+      ? '<span class="status-ok">✓ BOLETO GANADOR VERIFICADO: ' + esc(data.token) + ' · boleto #' + esc(data.boleto) + '</span>'
+      : '<span class="status-bad">✗ ' + esc(data.reason || 'Boleto no valido') + '</span>';
   } else {
     el.innerHTML = data.sigOk && data.dbOk
-      ? '<span class="status-ok">✓ PDF autentico: token ' + data.token + ' · boleto #' + data.boleto + ' registrado</span>'
-      : '<span class="status-bad">✗ ' + (data.reason || 'PDF con firma o registro invalido') + '</span>';
+      ? '<span class="status-ok">✓ PDF autentico: token ' + esc(data.token) + ' · boleto #' + esc(data.boleto) + ' registrado</span>'
+      : '<span class="status-bad">✗ ' + esc(data.reason || 'PDF con firma o registro invalido') + '</span>';
   }
   e.target.value = '';
 });
@@ -336,7 +337,7 @@ async function dangerAction(path, confirmMsgs, okMsg) {
     loadOverview();
     loadBatches();
   } catch (e) {
-    $('danger-msg').innerHTML = '<span class="status-bad">✗ ' + e.message + '</span>';
+    $('danger-msg').innerHTML = '<span class="status-bad">✗ ' + esc(e.message) + '</span>';
   }
 }
 

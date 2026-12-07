@@ -14,7 +14,7 @@ async function req(method, path, body, raw) {
   });
   const setCookie = res.headers.get('set-cookie');
   if (setCookie) cookie = setCookie.split(';')[0];
-  if (raw) return { status: res.status, buf: Buffer.from(await res.arrayBuffer()), ct: res.headers.get('content-type') };
+  if (raw) return { status: res.status, buf: Buffer.from(await res.arrayBuffer()), ct: res.headers.get('content-type'), headers: res.headers };
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch (e) { json = text; }
@@ -84,7 +84,7 @@ function check(name, cond, extra) {
   check('verificacion con boleto incorrecto falla', r.json.valid === false);
 
   r = await req('POST', '/api/admin/draw-now');
-  check('sortear ahora', r.json.ok && r.json.winner >= 1 && r.json.winner <= 50, 'ganador=' + r.json.winner);
+  check('sortear ahora (solo entre canjeados)', r.json.ok && r.json.winner === 7, 'ganador=' + r.json.winner);
   const winner = r.json.winner;
 
   r = await req('GET', '/api/state');
@@ -104,6 +104,56 @@ function check(name, cond, extra) {
 
   r = await req('GET', '/admin', null, true);
   check('panel admin servido', r.status === 200 && r.ct.includes('text/html'));
+
+  r = await req('GET', `/api/qr/${encodeURIComponent(token)}.png`, null, true);
+  check('QR publico del boleto', r.status === 200 && r.buf.slice(0, 4).toString('hex') === '89504e47');
+
+  r = await req('GET', '/api/state');
+  check('state incluye contadores de sorteo',
+    typeof r.json.claimedCount === 'number' && r.json.drawMode === 'date' && typeof r.json.drawTarget === 'number');
+
+  const adminCookie = cookie;
+  cookie = '';
+  r = await req('POST', '/api/verify', { token, boleto: 7, code });
+  check('verificar sin sesion admin rechazado', r.status === 401);
+  cookie = adminCookie;
+
+  r = await req('POST', '/api/verify', { token, boleto: 7, code });
+  check('verificar con sesion admin', r.json.valid === true);
+
+  r = await req('POST', '/api/admin/verify-pdf', { pdfBase64: pdfB64 });
+  check('verificar PDF de boleto (admin)', r.json.valid === true && r.json.boleto === 7, r.json.reason);
+
+  r = await req('POST', '/api/admin/config', { draw_mode: 'target', draw_target: 3, armed: 0 });
+  check('configurar modo meta', r.json.ok);
+
+  r = await req('POST', '/api/admin/danger/delete-unclaimed');
+  check('zona peligro: eliminar QR sin canjear', r.json.ok && r.json.deleted === 4);
+
+  r = await req('POST', '/api/admin/danger/reset-claims');
+  check('zona peligro: restablecer canjes', r.json.ok && r.json.updated === 1);
+
+  r = await req('GET', '/api/boletos');
+  check('tras restablecer: 0 ocupados', r.json.occupied === 0);
+
+  r = await req('POST', '/api/admin/danger/full-reset');
+  check('zona peligro: restablecer todo', r.json.ok);
+
+  r = await req('GET', '/api/admin/overview');
+  check('tras reset total: 0 tokens y 0 lotes', r.json.counts.tokens === 0 && r.json.counts.batches === 0);
+
+  r = await req('GET', '/api/state', null, true);
+  const h = r.headers;
+  check('cabeceras de seguridad (CSP, nosniff, frame-deny, referrer, HSTS)',
+    !!h.get('content-security-policy') &&
+    h.get('x-content-type-options') === 'nosniff' &&
+    h.get('x-frame-options') === 'DENY' &&
+    h.get('referrer-policy') === 'strict-origin-when-cross-origin' &&
+    !!h.get('strict-transport-security'));
+
+  let last = null;
+  for (let i = 0; i < 6; i++) last = await req('POST', '/api/admin/login', { password: '0000' });
+  check('fuerza bruta en login bloqueada (429)', last.status === 429, 'status=' + last.status);
 
   console.log('\nPruebas terminadas.');
 })().catch((e) => { console.error('ERROR:', e); process.exit(1); });

@@ -19,6 +19,51 @@ const app = express();
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '15mb' }));
 
+const GLOBAL_RATE = { windowMs: 60 * 1000, max: 300 };
+const LOGIN_WINDOW_MS = 10 * 60 * 1000;
+const LOGIN_MAX_FAILS = 5;
+
+function clientIp(req) {
+  const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || req.socket.remoteAddress || '?';
+}
+
+function rateLimit({ windowMs, max, keyFn }) {
+  const hits = new Map();
+  const timer = setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of hits) if (now - v.start > windowMs) hits.delete(k);
+  }, windowMs);
+  timer.unref();
+  return (req, res, next) => {
+    const key = keyFn(req);
+    const now = Date.now();
+    let entry = hits.get(key);
+    if (!entry || now - entry.start > windowMs) {
+      entry = { start: now, count: 0 };
+      hits.set(key, entry);
+    }
+    entry.count += 1;
+    if (entry.count > max) return res.status(429).json({ error: 'Demasiadas peticiones. Espera un momento.' });
+    next();
+  };
+}
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(), microphone=()');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+    "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; " +
+    "frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+  next();
+});
+
+app.use('/api/', rateLimit({ ...GLOBAL_RATE, keyFn: clientIp }));
+
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1962';
 const PORT = process.env.PORT || 3000;
 const TOKEN_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -63,7 +108,10 @@ function readCookie(req, name) {
 }
 
 function requireAdmin(req, res, next) {
-  if (checkSession(readCookie(req, 'admin_auth'))) return next();
+  if (checkSession(readCookie(req, 'admin_auth'))) {
+    res.setHeader('Cache-Control', 'no-store');
+    return next();
+  }
   res.status(401).json({ error: 'No autorizado' });
 }
 
@@ -290,12 +338,33 @@ function parsePdfKeywords(keywords) {
 
 /* ---------------- Admin API ---------------- */
 
+const loginFails = new Map();
+const loginCleanup = setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of loginFails) if (now - v.start > LOGIN_WINDOW_MS) loginFails.delete(k);
+}, LOGIN_WINDOW_MS);
+loginCleanup.unref();
+
 app.post('/api/admin/login', (req, res) => {
+  const ip = clientIp(req);
+  const now = Date.now();
+  let entry = loginFails.get(ip);
+  if (!entry || now - entry.start > LOGIN_WINDOW_MS) {
+    entry = { start: now, fails: 0 };
+    loginFails.set(ip, entry);
+  }
+  if (entry.fails >= LOGIN_MAX_FAILS) {
+    return res.status(429).json({ error: 'Demasiados intentos fallidos. Espera 10 minutos e intenta de nuevo.' });
+  }
   const given = String((req.body && req.body.password) || '');
   const a = Buffer.from(given);
   const b = Buffer.from(ADMIN_PASSWORD);
   const ok = a.length === b.length && crypto.timingSafeEqual(a, b);
-  if (!ok) return res.status(401).json({ error: 'Contrasena incorrecta' });
+  if (!ok) {
+    entry.fails += 1;
+    return res.status(401).json({ error: 'Contrasena incorrecta' });
+  }
+  loginFails.delete(ip);
   res.setHeader('Set-Cookie', `admin_auth=${encodeURIComponent(makeSession(1000 * 60 * 60 * 8))}; HttpOnly; Path=/; SameSite=Lax; Max-Age=28800`);
   res.json({ ok: true });
 });
